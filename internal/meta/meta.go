@@ -1,0 +1,32 @@
+// Package meta holds names shared by the controller and the agent.
+package meta
+
+const (
+	// Domain prefixes every label and annotation owned by ovs-operator.
+	Domain = "ovs-operator.dev"
+
+	// LabelEnabled opts a node or namespace in to ovs-operator.
+	LabelEnabled = Domain + "/enabled"
+	// LabelEnabledValue is the only value of LabelEnabled that opts in.
+	LabelEnabledValue = "true"
+
+	// OperatorName is the field manager and managed-by value.
+	OperatorName = "ovs-operator"
+
+	// CommandAgent is the agent subcommand name.
+	CommandAgent = "agent"
+	// FlagHealthProbeBindAddress is the health endpoint flag of both subcommands.
+	FlagHealthProbeBindAddress = "health-probe-bind-address"
+
+	// OVSRunDir holds the OVS sockets and conf.db, on the host and in containers.
+	OVSRunDir = "/var/run/openvswitch"
+	// OVSDBSocket is the local OVSDB server socket.
+	OVSDBSocket = OVSRunDir + "/db.sock"
+
+	// LoopbackAddress keeps health endpoints off the node network.
+	LoopbackAddress = "127.0.0.1"
+	// ControllerHealthPort is the controller's health port on the host network.
+	ControllerHealthPort = 9440
+	// AgentHealthPort is the agent's health port on the host network.
+	AgentHealthPort = 9441
+)

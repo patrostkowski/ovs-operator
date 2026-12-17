@@ -1,0 +1,41 @@
+#!/bin/bash
+# Runs ovsdb-server and ovs-vswitchd, and exits when either of them stops.
+set -euo pipefail
+
+run_dir=/var/run/openvswitch
+db="$run_dir/conf.db"
+schema=/usr/share/openvswitch/vswitch.ovsschema
+
+[ -d /sys/module/openvswitch ] || modprobe openvswitch
+
+rm -f "$run_dir"/*.ctl "$run_dir"/*.pid
+
+if [ ! -f "$db" ]; then
+  ovsdb-tool create "$db" "$schema"
+elif [ "$(ovsdb-tool needs-conversion "$db" "$schema")" = yes ]; then
+  ovsdb-tool convert "$db" "$schema"
+fi
+
+stop() {
+  trap - TERM INT
+  # shellcheck disable=SC2046
+  kill $(jobs -p) 2>/dev/null || true
+  wait || true
+}
+trap 'stop; exit 0' TERM INT
+
+ovsdb-server "$db" --remote="punix:$run_dir/db.sock" --pidfile -vconsole:info -vsyslog:off &
+
+for _ in $(seq 30); do
+  ovs-vsctl --timeout=1 --no-wait init 2>/dev/null && break
+  sleep 1
+done
+ovs-vsctl --timeout=5 --no-wait init
+
+ovs-vswitchd "unix:$run_dir/db.sock" --pidfile -vconsole:info -vsyslog:off &
+
+code=0
+wait -n || code=$?
+echo "an Open vSwitch daemon exited with code $code, stopping" >&2
+stop
+exit 1

@@ -1,0 +1,8 @@
+#!/bin/bash
+# Fails if an OVS that is not ours already runs on this node.
+set -euo pipefail
+
+if ovs-vsctl --timeout=3 show >/dev/null 2>&1; then
+  echo "another Open vSwitch is already running on this node, stop and disable it first" >&2
+  exit 1
+fi

@@ -1,0 +1,14 @@
+FROM ubuntu:24.04
+
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        ca-certificates \
+        iproute2 \
+        kmod \
+        openvswitch-common \
+        openvswitch-switch \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --chmod=0755 check-host-ovs start-ovs /usr/local/bin/
+
+CMD ["/usr/local/bin/start-ovs"]
