@@ -7,6 +7,7 @@ const (
 
 	initContainerName    = "check-host-ovs"
 	checkHostOVSCommand  = "/usr/local/bin/check-host-ovs"
+	waitForAgentCommand  = "/usr/local/bin/wait-for-agent"
 	priorityNodeCritical = "system-node-critical"
 
 	labelName = "app.kubernetes.io/name"

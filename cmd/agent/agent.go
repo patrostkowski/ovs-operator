@@ -99,16 +99,25 @@ func run(ctx context.Context, opts options) error {
 		Network:  opts.network,
 		NodeName: opts.nodeName,
 	}
+	cleaner := &agent.Cleaner{
+		APIReader: mgr.GetAPIReader(),
+		NodeName:  opts.nodeName,
+		Bridge:    opts.network.Bridge,
+		OVS:       ovs,
+		Marker:    meta.AgentStoppingFile,
+	}
 	if opts.network.Mode == config.ModePrimary {
 		clusterCIDR, err := netip.ParsePrefix(opts.network.ClusterCIDR)
 		if err != nil {
 			return fmt.Errorf("parse cluster cidr: %w", err)
 		}
-		reconciler.Primary = hostnet.Network{
+		primary := hostnet.Network{
 			Bridge:      opts.network.Bridge,
 			ClusterCIDR: clusterCIDR,
 			MTU:         opts.network.MTU,
 		}
+		reconciler.Primary = primary
+		cleaner.Primary = primary
 	}
 	if err := reconciler.SetupWithManager(mgr); err != nil {
 		return fmt.Errorf("set up tunnel reconciler: %w", err)
@@ -121,5 +130,10 @@ func run(ctx context.Context, opts options) error {
 		return fmt.Errorf("add readiness check: %w", err)
 	}
 
-	return mgr.Start(ctx)
+	defer cleaner.HoldOVS(ctx)()
+	if err := mgr.Start(ctx); err != nil {
+		return err
+	}
+	// ctx is already canceled here, and the cleanup has its own timeout.
+	return cleaner.Run(context.WithoutCancel(ctx))
 }

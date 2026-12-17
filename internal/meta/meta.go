@@ -29,6 +29,9 @@ const (
 	// OVSDBSocket is the local OVSDB server socket.
 	OVSDBSocket = OVSRunDir + "/db.sock"
 
+	// AgentStoppingFile exists while the agent shuts down and still needs OVS.
+	AgentStoppingFile = OVSRunDir + "/agent.stopping"
+
 	// LoopbackAddress keeps health endpoints off the node network.
 	LoopbackAddress = "127.0.0.1"
 	// ControllerHealthPort is the controller's health port on the host network.

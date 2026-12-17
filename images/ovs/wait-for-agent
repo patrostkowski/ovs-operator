@@ -1,0 +1,10 @@
+#!/bin/bash
+# Keeps OVS running while the agent shuts down, because it may still have to remove the bridge.
+marker=/var/run/openvswitch/agent.stopping
+
+# Both containers are stopped at the same time, so give the agent a moment to create the marker.
+sleep 1
+for _ in $(seq 100); do
+  [ -e "$marker" ] || exit 0
+  sleep 0.2
+done

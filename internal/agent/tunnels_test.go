@@ -27,6 +27,8 @@ func (f *fakeOVS) Sync(_ context.Context, desired ovsdb.State) (bool, error) {
 	return true, f.syncErr
 }
 
+func (f *fakeOVS) Changes() <-chan struct{} { return nil }
+
 func (f *fakeOVS) Check(context.Context, ovsdb.State) error { return f.checkErr }
 
 func node(name string, ips ...string) *corev1.Node {

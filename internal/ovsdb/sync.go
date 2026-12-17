@@ -215,7 +215,7 @@ func (c *Client) createBridge(current *snapshot, desired State) ([]ovsdb.Operati
 		return nil, fmt.Errorf("plan bridge %s: %w", br.Name, err)
 	}
 	ops = append(ops, bridgeOps...)
-	return append(ops, insertBridge(current.root.UUID, br.UUID)), nil
+	return append(ops, mutateBridges(ovsdb.MutateOperationInsert, current.root.UUID, br.UUID)), nil
 }
 
 func (c *Client) updateHWAddr(br *bridge, hwaddr string) ([]ovsdb.Operation, error) {
@@ -312,8 +312,8 @@ func (c *Client) createPort(p *port, i *iface) ([]ovsdb.Operation, string, error
 	return append(ifaceOps, portOps...), p.UUID, nil
 }
 
-// insertBridge is a raw operation because libovsdb cannot select the index-less root row.
-func insertBridge(rootUUID, bridgeUUID string) ovsdb.Operation {
+// mutateBridges is a raw operation because libovsdb cannot select the index-less root row.
+func mutateBridges(mutator ovsdb.Mutator, rootUUID, bridgeUUID string) ovsdb.Operation {
 	return ovsdb.Operation{
 		Op:    ovsdb.OperationMutate,
 		Table: tableOpenVSwitch,
@@ -324,7 +324,7 @@ func insertBridge(rootUUID, bridgeUUID string) ovsdb.Operation {
 		}},
 		Mutations: []ovsdb.Mutation{{
 			Column:  columnBridges,
-			Mutator: ovsdb.MutateOperationInsert,
+			Mutator: mutator,
 			Value:   ovsdb.OvsSet{GoSet: []any{ovsdb.UUID{GoUUID: bridgeUUID}}},
 		}},
 	}

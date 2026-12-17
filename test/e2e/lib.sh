@@ -1,5 +1,5 @@
 #!/bin/bash
-# Shared helpers. Every test that sends traffic must call limit_bridge and check_no_relay first.
+# Shared helpers. Every test that sends traffic must call check_no_relay first, and limit_bridge unless it restarts OVS.
 
 cluster="${KIND_CLUSTER:-ovs-operator}"
 namespace=ovs-operator-system

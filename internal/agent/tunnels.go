@@ -34,7 +34,7 @@ import (
 const (
 	controllerName = "tunnels"
 
-	// resyncInterval bounds how long manual changes in OVS survive.
+	// resyncInterval repairs what does not send a change signal.
 	resyncInterval = 30 * time.Second
 
 	tunnelNamePrefix    = "tun-"
@@ -52,6 +52,7 @@ const (
 type OVS interface {
 	Sync(ctx context.Context, desired ovsdb.State) (bool, error)
 	Check(ctx context.Context, desired ovsdb.State) error
+	Changes() <-chan struct{}
 }
 
 // PrimaryNetwork makes the bridge the pod network of this node.
@@ -197,11 +198,24 @@ func (r *TunnelReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		Named(controllerName).
 		Watches(&corev1.Node{}, handler.EnqueueRequestsFromMapFunc(toRequest), builder.WithPredicates(addressChanged())).
-		WatchesRawSource(source.Func(func(_ context.Context, queue workqueue.TypedRateLimitingInterface[reconcile.Request]) error {
+		WatchesRawSource(source.Func(func(ctx context.Context, queue workqueue.TypedRateLimitingInterface[reconcile.Request]) error {
 			queue.Add(request)
+			go forwardChanges(ctx, r.OVS.Changes(), func() { queue.Add(request) })
 			return nil
 		})).
 		Complete(r)
+}
+
+// forwardChanges repairs changes in OVS at once, because an unprotected tunnel can loop.
+func forwardChanges(ctx context.Context, changes <-chan struct{}, enqueue func()) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-changes:
+			enqueue()
+		}
+	}
 }
 
 // addressChanged reacts to a new node IP or pod CIDR, and drops the frequent node status heartbeats.

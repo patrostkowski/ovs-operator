@@ -30,7 +30,7 @@ deploy:
 	$(KUBECTL) apply -k config/$(MODE)
 
 undeploy:
-	$(KUBECTL) delete -k config/$(MODE) --ignore-not-found
+	KUBECTL="$(KUBECTL)" hack/uninstall.sh config/$(MODE)
 
 kind-down:
 	kind delete cluster --name $(KIND_CLUSTER)
@@ -43,3 +43,8 @@ e2e:
 .PHONY: update-addons
 update-addons:
 	hack/update-addons.sh
+
+# Restarts and reboots nodes of the primary mode cluster.
+.PHONY: e2e-hardening
+e2e-hardening:
+	KIND_CLUSTER=ovs-operator-primary OVS_IMG=$(OVS_IMG) test/e2e/hardening.sh

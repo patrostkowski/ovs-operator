@@ -189,6 +189,13 @@ func run(ctx context.Context, opts options) error {
 		return fmt.Errorf("set up addon reconciler: %w", err)
 	}
 
+	if opts.installOVSCNI {
+		nodeReconciler := &controller.NodeResourceReconciler{Client: mgr.GetClient()}
+		if err := nodeReconciler.SetupWithManager(mgr); err != nil {
+			return fmt.Errorf("set up node resource reconciler: %w", err)
+		}
+	}
+
 	if opts.network.Mode == config.ModePrimary {
 		return mgr.Start(ctx)
 	}

@@ -156,6 +156,12 @@ func TestSync(t *testing.T) {
 		t.Errorf("root has %d bridges, want 1", len(s.root.Bridges))
 	}
 
+	// Drain signals caused by our own changes.
+	time.Sleep(100 * time.Millisecond)
+	select {
+	case <-c.Changes():
+	default:
+	}
 	unprotect := ovsdb.Operation{
 		Op:    ovsdb.OperationUpdate,
 		Table: tablePort,
@@ -164,6 +170,11 @@ func TestSync(t *testing.T) {
 	}
 	if err := c.transact(t.Context(), []ovsdb.Operation{unprotect}); err != nil {
 		t.Fatal(err)
+	}
+	select {
+	case <-c.Changes():
+	case <-time.After(testWait):
+		t.Error("changing a tunnel must send a signal")
 	}
 	eventually(t, "protected to be restored", func() bool {
 		changed, err := c.Sync(t.Context(), desired)
@@ -214,6 +225,15 @@ func TestSync(t *testing.T) {
 	if local.MTURequest == nil || *local.MTURequest != 1400 {
 		t.Errorf("mtu_request = %v, want 1400", local.MTURequest)
 	}
+
+	if err := c.DeleteBridge(t.Context(), desired.Bridge); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "bridge to be deleted", func() bool {
+		s, err := c.snapshot(t.Context())
+		return err == nil && len(s.bridges) == 0 && len(s.root.Bridges) == 0
+	})
+	settle(t, c, desired)
 
 	// No ovs-vswitchd runs here, so no port ever gets an ofport.
 	if err := c.Check(t.Context(), desired); err == nil {

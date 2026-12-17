@@ -77,6 +77,9 @@ func ovsContainer(p DaemonSetParams) *corev1ac.ContainerApplyConfiguration {
 			runMount(),
 			corev1ac.VolumeMount().WithName(volumeModules).WithMountPath(modulesDir).WithReadOnly(true),
 		).
+		// The agent needs OVS to clean up an unlabeled node.
+		WithLifecycle(corev1ac.Lifecycle().WithPreStop(corev1ac.LifecycleHandler().
+			WithExec(corev1ac.ExecAction().WithCommand(waitForAgentCommand)))).
 		WithReadinessProbe(execProbe(ovsAlive)).
 		WithLivenessProbe(execProbe(ovsAlive).WithInitialDelaySeconds(ovsLivenessInitialDelay))
 }

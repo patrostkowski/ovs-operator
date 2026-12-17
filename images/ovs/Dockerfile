@@ -11,6 +11,6 @@ RUN apt-get update \
         procps \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --chmod=0755 check-host-ovs start-ovs /usr/local/bin/
+COPY --chmod=0755 check-host-ovs start-ovs wait-for-agent /usr/local/bin/
 
 CMD ["/usr/local/bin/start-ovs"]

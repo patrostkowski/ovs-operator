@@ -65,8 +65,11 @@ metadata:
   name: ovs-operator-controller-manager
 rules:
   - apiGroups: [""]
-    resources: [namespaces]
+    resources: [namespaces, nodes]
     verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [nodes/status]
+    verbs: [patch]
   - apiGroups: ["", events.k8s.io]
     resources: [events]
     verbs: [create, patch]

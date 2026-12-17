@@ -23,7 +23,8 @@ var errNotConnected = errors.New("not connected to ovsdb")
 
 // Client talks to the local OVSDB server and reconnects when it restarts.
 type Client struct {
-	cli client.Client
+	cli     client.Client
+	changes chan struct{}
 
 	mu        sync.Mutex
 	monitored bool
@@ -44,7 +45,7 @@ func NewClient(socket string, log logr.Logger) (*Client, error) {
 	if err != nil {
 		return nil, fmt.Errorf("create ovsdb client: %w", err)
 	}
-	return &Client{cli: cli}, nil
+	return &Client{cli: cli, changes: make(chan struct{}, 1)}, nil
 }
 
 // Close disconnects from OVSDB.
@@ -80,6 +81,7 @@ func (c *Client) ensureMonitored(ctx context.Context) error {
 	if _, err := c.cli.Monitor(ctx, monitor); err != nil {
 		return fmt.Errorf("monitor ovsdb: %w", err)
 	}
+	c.cli.Cache().AddEventHandler(c.changeHandler())
 	c.monitored = true
 	return nil
 }
