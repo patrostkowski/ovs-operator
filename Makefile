@@ -32,3 +32,7 @@ undeploy:
 
 kind-down:
 	kind delete cluster --name $(KIND_CLUSTER)
+
+.PHONY: e2e
+e2e:
+	KIND_CLUSTER=$(KIND_CLUSTER) test/e2e/mesh.sh

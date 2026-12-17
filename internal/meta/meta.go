@@ -13,6 +13,9 @@ const (
 	// OperatorName is the field manager and managed-by value.
 	OperatorName = "ovs-operator"
 
+	// EnvNodeName tells the agent which node it runs on.
+	EnvNodeName = "NODE_NAME"
+
 	// CommandAgent is the agent subcommand name.
 	CommandAgent = "agent"
 	// FlagHealthProbeBindAddress is the health endpoint flag of both subcommands.

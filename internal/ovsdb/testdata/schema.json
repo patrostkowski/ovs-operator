@@ -1,0 +1,40 @@
+{
+  "name": "Open_vSwitch",
+  "version": "8.5.0",
+  "tables": {
+    "Open_vSwitch": {
+      "isRoot": true,
+      "columns": {
+        "bridges": {"type": {"key": {"type": "uuid", "refTable": "Bridge"}, "min": 0, "max": "unlimited"}}
+      }
+    },
+    "Bridge": {
+      "columns": {
+        "name": {"type": "string", "mutable": false},
+        "ports": {"type": {"key": {"type": "uuid", "refTable": "Port"}, "min": 0, "max": "unlimited"}}
+      },
+      "indexes": [["name"]]
+    },
+    "Port": {
+      "columns": {
+        "name": {"type": "string", "mutable": false},
+        "interfaces": {"type": {"key": {"type": "uuid", "refTable": "Interface"}, "min": 1, "max": "unlimited"}},
+        "protected": {"type": "boolean"},
+        "external_ids": {"type": {"key": "string", "value": "string", "min": 0, "max": "unlimited"}}
+      },
+      "indexes": [["name"]]
+    },
+    "Interface": {
+      "columns": {
+        "name": {"type": "string", "mutable": false},
+        "type": {"type": "string"},
+        "options": {"type": {"key": "string", "value": "string", "min": 0, "max": "unlimited"}},
+        "mtu_request": {"type": {"key": "integer", "min": 0, "max": 1}},
+        "ofport": {"type": {"key": "integer", "min": 0, "max": 1}},
+        "statistics": {"type": {"key": "string", "value": "integer", "min": 0, "max": "unlimited"}},
+        "error": {"type": {"key": "string", "min": 0, "max": 1}}
+      },
+      "indexes": [["name"]]
+    }
+  }
+}

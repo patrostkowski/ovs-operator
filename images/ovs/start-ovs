@@ -6,7 +6,9 @@ run_dir=/var/run/openvswitch
 db="$run_dir/conf.db"
 schema=/usr/share/openvswitch/vswitch.ovsschema
 
-[ -d /sys/module/openvswitch ] || modprobe openvswitch
+for module in openvswitch "${TUNNEL_TYPE:-geneve}"; do
+  [ -d "/sys/module/$module" ] || modprobe "$module"
+done
 
 rm -f "$run_dir"/*.ctl "$run_dir"/*.pid
 

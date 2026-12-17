@@ -7,6 +7,7 @@ import (
 	corev1ac "k8s.io/client-go/applyconfigurations/core/v1"
 	metav1ac "k8s.io/client-go/applyconfigurations/meta/v1"
 
+	"github.com/patrostkowski/ovs-operator/internal/config"
 	"github.com/patrostkowski/ovs-operator/internal/meta"
 )
 
@@ -15,6 +16,7 @@ type DaemonSetParams struct {
 	Namespace  string
 	OVSImage   string
 	AgentImage string
+	Network    config.Network
 }
 
 func ovsDaemonSet(p DaemonSetParams) *appsv1ac.DaemonSetApplyConfiguration {
@@ -36,7 +38,7 @@ func ovsDaemonSet(p DaemonSetParams) *appsv1ac.DaemonSetApplyConfiguration {
 			hostPathVolume(volumeModules, modulesDir, corev1.HostPathDirectory),
 		).
 		WithInitContainers(checkHostOVSContainer(p.OVSImage)).
-		WithContainers(ovsContainer(p.OVSImage), agentContainer(p.AgentImage))
+		WithContainers(ovsContainer(p), agentContainer(p))
 
 	return appsv1ac.DaemonSet(ovsName, p.Namespace).
 		WithLabels(labels).
@@ -57,10 +59,11 @@ func checkHostOVSContainer(image string) *corev1ac.ContainerApplyConfiguration {
 		WithVolumeMounts(runMount())
 }
 
-func ovsContainer(image string) *corev1ac.ContainerApplyConfiguration {
+func ovsContainer(p DaemonSetParams) *corev1ac.ContainerApplyConfiguration {
 	return corev1ac.Container().
 		WithName(ovsName).
-		WithImage(image).
+		WithImage(p.OVSImage).
+		WithEnv(corev1ac.EnvVar().WithName(envTunnelType).WithValue(p.Network.TunnelType)).
 		WithSecurityContext(corev1ac.SecurityContext().WithPrivileged(true)).
 		WithVolumeMounts(
 			runMount(),
@@ -70,11 +73,16 @@ func ovsContainer(image string) *corev1ac.ContainerApplyConfiguration {
 		WithLivenessProbe(execProbe(ovsAlive).WithInitialDelaySeconds(ovsLivenessInitialDelay))
 }
 
-func agentContainer(image string) *corev1ac.ContainerApplyConfiguration {
+func agentContainer(p DaemonSetParams) *corev1ac.ContainerApplyConfiguration {
 	return corev1ac.Container().
 		WithName(agentName).
-		WithImage(image).
+		WithImage(p.AgentImage).
 		WithArgs(meta.CommandAgent).
+		WithArgs(p.Network.Args()...).
+		WithEnv(corev1ac.EnvVar().
+			WithName(meta.EnvNodeName).
+			WithValueFrom(corev1ac.EnvVarSource().
+				WithFieldRef(corev1ac.ObjectFieldSelector().WithFieldPath(fieldPathNodeName)))).
 		// The OVSDB socket is only accessible to root.
 		WithSecurityContext(corev1ac.SecurityContext().
 			WithRunAsUser(rootUser).

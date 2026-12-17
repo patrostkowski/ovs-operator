@@ -16,6 +16,10 @@ const (
 	volumeModules = "lib-modules"
 	modulesDir    = "/lib/modules"
 
+	// envTunnelType tells start-ovs which tunnel kernel module to load.
+	envTunnelType     = "TUNNEL_TYPE"
+	fieldPathNodeName = "spec.nodeName"
+
 	healthzPath = "/healthz"
 	readyzPath  = "/readyz"
 

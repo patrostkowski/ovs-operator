@@ -17,6 +17,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
+	"github.com/patrostkowski/ovs-operator/internal/config"
 	"github.com/patrostkowski/ovs-operator/internal/controller"
 	"github.com/patrostkowski/ovs-operator/internal/meta"
 )
@@ -33,6 +34,7 @@ const (
 )
 
 type options struct {
+	network      config.Network
 	namespace    string
 	ovsImage     string
 	agentImage   string
@@ -55,6 +57,7 @@ func NewCommand() *cobra.Command {
 
 	defaultProbe := net.JoinHostPort(meta.LoopbackAddress, strconv.Itoa(meta.ControllerHealthPort))
 	flags := cmd.Flags()
+	opts.network.BindFlags(flags)
 	flags.StringVar(&opts.namespace, flagNamespace, os.Getenv(envPodNamespace), "namespace the operator manages its workloads in")
 	flags.StringVar(&opts.ovsImage, flagOVSImage, "", "Open vSwitch image")
 	flags.StringVar(&opts.agentImage, flagAgentImage, "", "agent image, normally the same image as the controller")
@@ -73,6 +76,9 @@ func NewCommand() *cobra.Command {
 func run(ctx context.Context, opts options) error {
 	if opts.namespace == "" {
 		return errors.New("--" + flagNamespace + " or " + envPodNamespace + " must be set")
+	}
+	if err := opts.network.Validate(); err != nil {
+		return err
 	}
 
 	scheme := runtime.NewScheme()
@@ -112,6 +118,7 @@ func run(ctx context.Context, opts options) error {
 			Namespace:  opts.namespace,
 			OVSImage:   opts.ovsImage,
 			AgentImage: opts.agentImage,
+			Network:    opts.network,
 		},
 	}
 	if err := reconciler.SetupWithManager(mgr); err != nil {

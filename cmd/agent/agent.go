@@ -3,25 +3,36 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
+	"os"
 	"strconv"
 
 	"github.com/spf13/cobra"
+	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/labels"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/cache"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
 	"github.com/patrostkowski/ovs-operator/internal/agent"
+	"github.com/patrostkowski/ovs-operator/internal/config"
 	"github.com/patrostkowski/ovs-operator/internal/meta"
+	"github.com/patrostkowski/ovs-operator/internal/ovsdb"
 )
 
 const (
+	flagNodeName    = "node-name"
 	flagOVSDBSocket = "ovsdb-socket"
 	metricsDisabled = "0"
 )
 
 type options struct {
+	network      config.Network
+	nodeName     string
 	ovsdbSocket  string
 	probeAddress string
 }
@@ -41,6 +52,8 @@ func NewCommand() *cobra.Command {
 
 	defaultProbe := net.JoinHostPort(meta.LoopbackAddress, strconv.Itoa(meta.AgentHealthPort))
 	flags := cmd.Flags()
+	opts.network.BindFlags(flags)
+	flags.StringVar(&opts.nodeName, flagNodeName, os.Getenv(meta.EnvNodeName), "name of the node the agent runs on")
 	flags.StringVar(&opts.ovsdbSocket, flagOVSDBSocket, meta.OVSDBSocket, "path of the local OVSDB socket")
 	flags.StringVar(&opts.probeAddress, meta.FlagHealthProbeBindAddress, defaultProbe, "address of the health endpoint")
 
@@ -48,12 +61,23 @@ func NewCommand() *cobra.Command {
 }
 
 func run(ctx context.Context, opts options) error {
+	if opts.nodeName == "" {
+		return errors.New("--" + flagNodeName + " or " + meta.EnvNodeName + " must be set")
+	}
+	if err := opts.network.Validate(); err != nil {
+		return err
+	}
+
 	cfg, err := ctrl.GetConfig()
 	if err != nil {
 		return fmt.Errorf("load kubeconfig: %w", err)
 	}
 
+	enabledNodes := labels.SelectorFromSet(labels.Set{meta.LabelEnabled: meta.LabelEnabledValue})
 	mgr, err := ctrl.NewManager(cfg, ctrl.Options{
+		Cache: cache.Options{ByObject: map[client.Object]cache.ByObject{
+			&corev1.Node{}: {Label: enabledNodes},
+		}},
 		Metrics:                metricsserver.Options{BindAddress: metricsDisabled},
 		HealthProbeBindAddress: opts.probeAddress,
 	})
@@ -61,10 +85,26 @@ func run(ctx context.Context, opts options) error {
 		return fmt.Errorf("create manager: %w", err)
 	}
 
+	ovs, err := ovsdb.NewClient(opts.ovsdbSocket, ctrl.Log.WithName("ovsdb"))
+	if err != nil {
+		return err
+	}
+	defer ovs.Close()
+
+	reconciler := &agent.TunnelReconciler{
+		Client:   mgr.GetClient(),
+		OVS:      ovs,
+		Network:  opts.network,
+		NodeName: opts.nodeName,
+	}
+	if err := reconciler.SetupWithManager(mgr); err != nil {
+		return fmt.Errorf("set up tunnel reconciler: %w", err)
+	}
+
 	if err := mgr.AddHealthzCheck("ping", healthz.Ping); err != nil {
 		return fmt.Errorf("add health check: %w", err)
 	}
-	if err := mgr.AddReadyzCheck("ovsdb", agent.OVSDBCheck(opts.ovsdbSocket)); err != nil {
+	if err := mgr.AddReadyzCheck("ovs", reconciler.Ready); err != nil {
 		return fmt.Errorf("add readiness check: %w", err)
 	}
 
