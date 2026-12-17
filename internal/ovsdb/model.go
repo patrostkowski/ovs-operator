@@ -21,6 +21,8 @@ type bridge struct {
 	UUID  string   `ovsdb:"_uuid"`
 	Name  string   `ovsdb:"name"`
 	Ports []string `ovsdb:"ports"`
+
+	OtherConfig map[string]string `ovsdb:"other_config"`
 }
 
 type port struct {

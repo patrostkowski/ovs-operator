@@ -17,6 +17,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
+	"github.com/patrostkowski/ovs-operator/internal/cni"
 	"github.com/patrostkowski/ovs-operator/internal/meta"
 )
 
@@ -28,28 +29,9 @@ const (
 	annotationResourceName = "k8s.v1.cni.cncf.io/resourceName"
 	ovsCNIResourcePrefix   = "ovs-cni.network.kubevirt.io/"
 
-	cniVersion         = "0.4.0"
-	cniTypeOVS         = "ovs"
-	ipamTypeWhereabout = "whereabouts"
-
 	reasonNADConflict = "NetworkAttachmentDefinitionConflict"
 	actionCreateNAD   = "CreateNetworkAttachmentDefinition"
 )
-
-// ovsCNIConfig is the part of the ovs-cni configuration we set.
-type ovsCNIConfig struct {
-	CNIVersion string          `json:"cniVersion"`
-	Type       string          `json:"type"`
-	Bridge     string          `json:"bridge"`
-	MTU        int             `json:"mtu"`
-	IPAM       whereaboutsIPAM `json:"ipam"`
-}
-
-// whereaboutsIPAM is the part of the whereabouts configuration we set.
-type whereaboutsIPAM struct {
-	Type  string `json:"type"`
-	Range string `json:"range"`
-}
 
 // NADParams are the inputs for the NetworkAttachmentDefinition.
 type NADParams struct {
@@ -59,12 +41,12 @@ type NADParams struct {
 }
 
 func networkAttachmentDefinition(namespace string, p NADParams) (*nadv1.NetworkAttachmentDefinition, error) {
-	cniConfig, err := json.Marshal(ovsCNIConfig{
-		CNIVersion: cniVersion,
-		Type:       cniTypeOVS,
+	cniConfig, err := json.Marshal(cni.OVS[cni.Whereabouts]{
+		CNIVersion: cni.Version,
+		Type:       cni.TypeOVS,
 		Bridge:     p.Bridge,
 		MTU:        p.MTU,
-		IPAM:       whereaboutsIPAM{Type: ipamTypeWhereabout, Range: p.Range},
+		IPAM:       cni.Whereabouts{Type: cni.TypeWhereabouts, Range: p.Range},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("marshal cni config: %w", err)

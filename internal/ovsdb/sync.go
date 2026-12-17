@@ -20,6 +20,9 @@ const (
 
 	interfaceInternal = "internal"
 
+	// otherConfigHWAddr fixes the MAC, which OVS otherwise derives from the ports.
+	otherConfigHWAddr = "hwaddr"
+
 	optionRemoteIP = "remote_ip"
 	optionKey      = "key"
 	optionDstPort  = "dst_port"
@@ -38,6 +41,7 @@ var invalidUUIDChars = regexp.MustCompile(`[^A-Za-z0-9_]`)
 // State is the desired bridge with its tunnels.
 type State struct {
 	Bridge  string
+	HWAddr  string
 	MTU     int
 	Tunnels []Tunnel
 }
@@ -136,6 +140,12 @@ func (c *Client) plan(current *snapshot, desired State) ([]ovsdb.Operation, erro
 		return nil, err
 	}
 
+	hwaddrOps, err := c.updateHWAddr(br, desired.HWAddr)
+	if err != nil {
+		return nil, err
+	}
+	ops = append(ops, hwaddrOps...)
+
 	var added, removed []string
 	wanted := make(map[string]bool, len(desired.Tunnels))
 	for _, t := range desired.Tunnels {
@@ -194,13 +204,35 @@ func (c *Client) createBridge(current *snapshot, desired State) ([]ovsdb.Operati
 		ports = append(ports, uuid)
 	}
 
-	br := &bridge{UUID: namedUUID(uuidPrefixBridge, desired.Bridge), Name: desired.Bridge, Ports: ports}
+	br := &bridge{
+		UUID:        namedUUID(uuidPrefixBridge, desired.Bridge),
+		Name:        desired.Bridge,
+		Ports:       ports,
+		OtherConfig: map[string]string{otherConfigHWAddr: desired.HWAddr},
+	}
 	bridgeOps, err := c.cli.Create(br)
 	if err != nil {
 		return nil, fmt.Errorf("plan bridge %s: %w", br.Name, err)
 	}
 	ops = append(ops, bridgeOps...)
 	return append(ops, insertBridge(current.root.UUID, br.UUID)), nil
+}
+
+func (c *Client) updateHWAddr(br *bridge, hwaddr string) ([]ovsdb.Operation, error) {
+	if br.OtherConfig[otherConfigHWAddr] == hwaddr {
+		return nil, nil
+	}
+	otherConfig := maps.Clone(br.OtherConfig)
+	if otherConfig == nil {
+		otherConfig = map[string]string{}
+	}
+	otherConfig[otherConfigHWAddr] = hwaddr
+	br.OtherConfig = otherConfig
+	ops, err := c.cli.Where(br).Update(br, &br.OtherConfig)
+	if err != nil {
+		return nil, fmt.Errorf("plan hwaddr of bridge %s: %w", br.Name, err)
+	}
+	return ops, nil
 }
 
 func (c *Client) updateMTU(current *snapshot, ports map[string]*port, desired State) ([]ovsdb.Operation, error) {

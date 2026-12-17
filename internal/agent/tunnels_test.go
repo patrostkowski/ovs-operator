@@ -12,6 +12,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	"github.com/patrostkowski/ovs-operator/internal/config"
+	"github.com/patrostkowski/ovs-operator/internal/hostnet"
 	"github.com/patrostkowski/ovs-operator/internal/ovsdb"
 )
 
@@ -80,6 +81,41 @@ func TestReconcileBuildsOneTunnelPerPeer(t *testing.T) {
 	ovs.checkErr = errors.New("tunnel down")
 	if ready() == nil {
 		t.Error("must not be ready while a tunnel is down")
+	}
+}
+
+type fakePrimary struct {
+	podCIDR string
+	err     error
+}
+
+func (f *fakePrimary) Ensure(podCIDR string) error {
+	f.podCIDR = podCIDR
+	return f.err
+}
+
+func TestReconcilePrimary(t *testing.T) {
+	self := node("node1", "10.0.0.11")
+	self.Spec.PodCIDRs = []string{"fd00::/64", "10.244.1.0/24"}
+	primary := &fakePrimary{err: hostnet.ErrNotReady}
+	r := &TunnelReconciler{
+		Client:   fake.NewClientBuilder().WithObjects(self).Build(),
+		OVS:      &fakeOVS{},
+		NodeName: "node1",
+		Primary:  primary,
+	}
+	ready := func() error { return r.Ready(httptest.NewRequest("GET", "/readyz", nil)) }
+
+	result, err := r.Reconcile(t.Context(), ctrl.Request{})
+	if err != nil || result.RequeueAfter != notReadyInterval || ready() == nil {
+		t.Errorf("must retry and stay not ready: %+v %v", result, err)
+	}
+	primary.err = nil
+	if _, err := r.Reconcile(t.Context(), ctrl.Request{}); err != nil || ready() != nil {
+		t.Errorf("must become ready: %v", err)
+	}
+	if primary.podCIDR != "10.244.1.0/24" {
+		t.Errorf("podCIDR = %q, want the IPv4 one", primary.podCIDR)
 	}
 }
 

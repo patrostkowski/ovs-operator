@@ -19,6 +19,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	"github.com/patrostkowski/ovs-operator/internal/addons"
+	"github.com/patrostkowski/ovs-operator/internal/cni"
 	"github.com/patrostkowski/ovs-operator/internal/meta"
 )
 
@@ -61,13 +62,13 @@ func TestNADReconciler(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var got ovsCNIConfig
+	var got cni.OVS[cni.Whereabouts]
 	if err := json.Unmarshal([]byte(nad.Spec.Config), &got); err != nil {
 		t.Fatal(err)
 	}
-	want := ovsCNIConfig{
+	want := cni.OVS[cni.Whereabouts]{
 		CNIVersion: "0.4.0", Type: "ovs", Bridge: "br-ovs", MTU: 1450,
-		IPAM: whereaboutsIPAM{Type: "whereabouts", Range: "192.168.100.0/24"},
+		IPAM: cni.Whereabouts{Type: "whereabouts", Range: "192.168.100.0/24"},
 	}
 	if got != want {
 		t.Errorf("config = %+v, want %+v", got, want)

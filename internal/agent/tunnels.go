@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/netip"
 	"slices"
@@ -26,6 +27,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/source"
 
 	"github.com/patrostkowski/ovs-operator/internal/config"
+	"github.com/patrostkowski/ovs-operator/internal/hostnet"
 	"github.com/patrostkowski/ovs-operator/internal/ovsdb"
 )
 
@@ -37,12 +39,24 @@ const (
 
 	tunnelNamePrefix    = "tun-"
 	tunnelNameHashBytes = 4
+
+	// notReadyInterval retries while OVS or ovs-cni still start.
+	notReadyInterval = time.Second
+
+	macBytes = 6
+	// macLocal marks a MAC address as locally administered.
+	macLocal = 0x02
 )
 
 // OVS is the local Open vSwitch.
 type OVS interface {
 	Sync(ctx context.Context, desired ovsdb.State) (bool, error)
 	Check(ctx context.Context, desired ovsdb.State) error
+}
+
+// PrimaryNetwork makes the bridge the pod network of this node.
+type PrimaryNetwork interface {
+	Ensure(podCIDR string) error
 }
 
 // TunnelReconciler keeps the bridge and a tunnel to every other enabled node.
@@ -52,6 +66,8 @@ type TunnelReconciler struct {
 	OVS      OVS
 	Network  config.Network
 	NodeName string
+	// Primary is nil in secondary mode.
+	Primary PrimaryNetwork
 
 	synced atomic.Pointer[ovsdb.State]
 }
@@ -65,10 +81,23 @@ func (r *TunnelReconciler) Reconcile(ctx context.Context, _ ctrl.Request) (ctrl.
 		return ctrl.Result{}, fmt.Errorf("list nodes: %w", err)
 	}
 
-	desired := ovsdb.State{Bridge: r.Network.Bridge, MTU: r.Network.MTU, Tunnels: r.tunnels(nodes.Items)}
+	desired := ovsdb.State{
+		Bridge:  r.Network.Bridge,
+		HWAddr:  bridgeMAC(r.NodeName),
+		MTU:     r.Network.MTU,
+		Tunnels: r.tunnels(nodes.Items),
+	}
 	changed, err := r.OVS.Sync(ctx, desired)
 	if err != nil {
 		return ctrl.Result{}, fmt.Errorf("sync ovs: %w", err)
+	}
+	err = r.ensurePrimary(nodes.Items)
+	if errors.Is(err, hostnet.ErrNotReady) {
+		log.Info("waiting to configure the primary network", "reason", err.Error())
+		return ctrl.Result{RequeueAfter: notReadyInterval}, nil
+	}
+	if err != nil {
+		return ctrl.Result{}, fmt.Errorf("configure primary network: %w", err)
 	}
 	r.synced.Store(&desired)
 
@@ -80,6 +109,18 @@ func (r *TunnelReconciler) Reconcile(ctx context.Context, _ ctrl.Request) (ctrl.
 		log.Error(err, "ovs is not healthy")
 	}
 	return ctrl.Result{RequeueAfter: resyncInterval}, nil
+}
+
+func (r *TunnelReconciler) ensurePrimary(nodes []corev1.Node) error {
+	if r.Primary == nil {
+		return nil
+	}
+	for i := range nodes {
+		if nodes[i].Name == r.NodeName {
+			return r.Primary.Ensure(podCIDRv4(&nodes[i]))
+		}
+	}
+	return fmt.Errorf("node %s is not labeled: %w", r.NodeName, hostnet.ErrNotReady)
 }
 
 // Ready passes once the bridge and all tunnels are up in OVS.
@@ -117,6 +158,23 @@ func tunnelName(node string) string {
 	return tunnelNamePrefix + hex.EncodeToString(sum[:tunnelNameHashBytes])
 }
 
+// bridgeMAC is stable and unique per node.
+func bridgeMAC(node string) string {
+	sum := sha256.Sum256([]byte(node))
+	mac := net.HardwareAddr(sum[:macBytes])
+	mac[0] = macLocal
+	return mac.String()
+}
+
+func podCIDRv4(node *corev1.Node) string {
+	for _, cidr := range node.Spec.PodCIDRs {
+		if prefix, err := netip.ParsePrefix(cidr); err == nil && prefix.Addr().Is4() {
+			return cidr
+		}
+	}
+	return ""
+}
+
 func internalIPv4(node *corev1.Node) string {
 	for _, address := range node.Status.Addresses {
 		if address.Type != corev1.NodeInternalIP {
@@ -146,11 +204,11 @@ func (r *TunnelReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Complete(r)
 }
 
-// addressChanged drops the frequent node status heartbeats.
+// addressChanged reacts to a new node IP or pod CIDR, and drops the frequent node status heartbeats.
 func addressChanged() predicate.Predicate {
 	return predicate.Funcs{UpdateFunc: func(e event.UpdateEvent) bool {
 		before, okBefore := e.ObjectOld.(*corev1.Node)
 		after, okAfter := e.ObjectNew.(*corev1.Node)
-		return okBefore && okAfter && internalIPv4(before) != internalIPv4(after)
+		return okBefore && okAfter && (internalIPv4(before) != internalIPv4(after) || podCIDRv4(before) != podCIDRv4(after))
 	}}
 }

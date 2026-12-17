@@ -11,7 +11,8 @@
     "Bridge": {
       "columns": {
         "name": {"type": "string", "mutable": false},
-        "ports": {"type": {"key": {"type": "uuid", "refTable": "Port"}, "min": 0, "max": "unlimited"}}
+        "ports": {"type": {"key": {"type": "uuid", "refTable": "Port"}, "min": 0, "max": "unlimited"}},
+        "other_config": {"type": {"key": "string", "value": "string", "min": 0, "max": "unlimited"}}
       },
       "indexes": [["name"]]
     },

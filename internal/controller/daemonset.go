@@ -7,6 +7,7 @@ import (
 	corev1ac "k8s.io/client-go/applyconfigurations/core/v1"
 	metav1ac "k8s.io/client-go/applyconfigurations/meta/v1"
 
+	"github.com/patrostkowski/ovs-operator/internal/cni"
 	"github.com/patrostkowski/ovs-operator/internal/config"
 	"github.com/patrostkowski/ovs-operator/internal/meta"
 )
@@ -39,6 +40,13 @@ func ovsDaemonSet(p DaemonSetParams) *appsv1ac.DaemonSetApplyConfiguration {
 		).
 		WithInitContainers(checkHostOVSContainer(p.OVSImage)).
 		WithContainers(ovsContainer(p), agentContainer(p))
+
+	if p.Network.Mode == config.ModePrimary {
+		podSpec.WithVolumes(
+			hostPathVolume(volumeCNIConf, cni.ConfDir, corev1.HostPathDirectoryOrCreate),
+			hostPathVolume(volumeCNIBin, cni.BinDir, corev1.HostPathDirectoryOrCreate),
+		)
+	}
 
 	return appsv1ac.DaemonSet(ovsName, p.Namespace).
 		WithLabels(labels).
@@ -74,6 +82,14 @@ func ovsContainer(p DaemonSetParams) *corev1ac.ContainerApplyConfiguration {
 }
 
 func agentContainer(p DaemonSetParams) *corev1ac.ContainerApplyConfiguration {
+	mounts := []*corev1ac.VolumeMountApplyConfiguration{runMount()}
+	if p.Network.Mode == config.ModePrimary {
+		mounts = append(mounts,
+			corev1ac.VolumeMount().WithName(volumeCNIConf).WithMountPath(cni.ConfDir),
+			corev1ac.VolumeMount().WithName(volumeCNIBin).WithMountPath(cni.BinDir),
+		)
+	}
+
 	return corev1ac.Container().
 		WithName(agentName).
 		WithImage(p.AgentImage).
@@ -88,7 +104,7 @@ func agentContainer(p DaemonSetParams) *corev1ac.ContainerApplyConfiguration {
 			WithRunAsUser(rootUser).
 			WithRunAsNonRoot(false).
 			WithPrivileged(true)).
-		WithVolumeMounts(runMount()).
+		WithVolumeMounts(mounts...).
 		WithReadinessProbe(agentProbe(readyzPath)).
 		WithLivenessProbe(agentProbe(healthzPath))
 }

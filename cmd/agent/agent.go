@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"os"
 	"strconv"
 
@@ -20,6 +21,7 @@ import (
 
 	"github.com/patrostkowski/ovs-operator/internal/agent"
 	"github.com/patrostkowski/ovs-operator/internal/config"
+	"github.com/patrostkowski/ovs-operator/internal/hostnet"
 	"github.com/patrostkowski/ovs-operator/internal/meta"
 	"github.com/patrostkowski/ovs-operator/internal/ovsdb"
 )
@@ -96,6 +98,17 @@ func run(ctx context.Context, opts options) error {
 		OVS:      ovs,
 		Network:  opts.network,
 		NodeName: opts.nodeName,
+	}
+	if opts.network.Mode == config.ModePrimary {
+		clusterCIDR, err := netip.ParsePrefix(opts.network.ClusterCIDR)
+		if err != nil {
+			return fmt.Errorf("parse cluster cidr: %w", err)
+		}
+		reconciler.Primary = hostnet.Network{
+			Bridge:      opts.network.Bridge,
+			ClusterCIDR: clusterCIDR,
+			MTU:         opts.network.MTU,
+		}
 	}
 	if err := reconciler.SetupWithManager(mgr); err != nil {
 		return fmt.Errorf("set up tunnel reconciler: %w", err)

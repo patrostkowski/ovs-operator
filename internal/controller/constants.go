@@ -14,6 +14,8 @@ const (
 	volumeRun     = "run-openvswitch"
 	volumeModules = "lib-modules"
 	modulesDir    = "/lib/modules"
+	volumeCNIConf = "cni-conf"
+	volumeCNIBin  = "cni-bin"
 
 	// envTunnelType tells start-ovs which tunnel kernel module to load.
 	envTunnelType     = "TUNNEL_TYPE"

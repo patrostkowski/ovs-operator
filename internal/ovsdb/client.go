@@ -73,7 +73,7 @@ func (c *Client) ensureMonitored(ctx context.Context) error {
 	)
 	monitor := c.cli.NewMonitor(
 		client.WithTable(&root, &root.Bridges),
-		client.WithTable(&br, &br.Name, &br.Ports),
+		client.WithTable(&br, &br.Name, &br.Ports, &br.OtherConfig),
 		client.WithTable(&p, &p.Name, &p.Interfaces, &p.Protected, &p.ExternalIDs),
 		client.WithTable(&i, &i.Name, &i.Type, &i.Options, &i.MTURequest, &i.OFPort, &i.Error),
 	)

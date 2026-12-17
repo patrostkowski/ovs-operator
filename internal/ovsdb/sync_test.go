@@ -140,7 +140,7 @@ func TestSync(t *testing.T) {
 	tun := func(node, ip string) Tunnel {
 		return Tunnel{Name: "tun-" + node, Node: node, Type: "geneve", RemoteIP: ip, Key: 100, Port: 6081}
 	}
-	desired := State{Bridge: "br-ovs", MTU: 1450, Tunnels: []Tunnel{tun("b", "10.0.0.2"), tun("c", "10.0.0.3")}}
+	desired := State{Bridge: "br-ovs", HWAddr: "02:00:00:00:00:01", MTU: 1450, Tunnels: []Tunnel{tun("b", "10.0.0.2"), tun("c", "10.0.0.3")}}
 
 	s, ports := settle(t, c, desired)
 	if got, want := portNames(ports), []string{"br-ovs", "tun-b", "tun-c"}; !slices.Equal(got, want) {
@@ -191,10 +191,14 @@ func TestSync(t *testing.T) {
 	}
 
 	desired.MTU = 1400
+	desired.HWAddr = "02:00:00:00:00:02"
 	desired.Tunnels = []Tunnel{tun("b", "10.0.0.22"), tun("d", "10.0.0.4")}
 	s, ports = settle(t, c, desired)
 	if got, want := portNames(ports), []string{"br-ovs", "pod", "tun-b", "tun-d"}; !slices.Equal(got, want) {
 		t.Fatalf("ports after update = %v, want %v", got, want)
+	}
+	if got := s.bridges[desired.Bridge].OtherConfig[otherConfigHWAddr]; got != desired.HWAddr {
+		t.Errorf("hwaddr = %q, want %q", got, desired.HWAddr)
 	}
 	tunB, err := s.portInterface(ports["tun-b"])
 	if err != nil {

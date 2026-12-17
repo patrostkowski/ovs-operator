@@ -18,7 +18,7 @@ func parse(t *testing.T, args ...string) Network {
 }
 
 func TestArgsRoundTrip(t *testing.T) {
-	n := parse(t, "--tunnel-type=vxlan", "--tunnel-key=7")
+	n := parse(t, "--tunnel-type=vxlan", "--tunnel-key=7", "--mode=primary", "--cluster-cidr=10.244.0.0/16")
 	got := parse(t, n.Args()...)
 
 	n.TunnelPort = defaultVXLANPort
@@ -33,7 +33,7 @@ func TestValidate(t *testing.T) {
 	}
 	for _, arg := range []string{
 		"--bridge=", "--bridge=sixteen-chars-xx", "--tunnel-type=gre",
-		"--tunnel-port=65536", "--tunnel-key=16777216", "--mtu=100",
+		"--tunnel-port=65536", "--tunnel-key=16777216", "--mtu=100", "--mode=other", "--mode=primary",
 	} {
 		if err := parse(t, arg).Validate(); err == nil {
 			t.Errorf("expected %s to be rejected", arg)

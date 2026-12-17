@@ -66,6 +66,9 @@ func (o options) enabledAddons() []addons.Addon {
 	if o.installOVSCNI {
 		enabled = append(enabled, addons.OVSCNI)
 	}
+	if o.network.Mode == config.ModePrimary {
+		return enabled
+	}
 	if o.installMultus {
 		enabled = append(enabled, addons.Multus)
 	}
@@ -108,8 +111,8 @@ func NewCommand() *cobra.Command {
 	flags.BoolVar(&opts.leaderElect, flagLeaderElec, true, "use leader election")
 	flags.StringVar(&opts.secondaryRange, flagSecondaryRange, defaultSecondaryRange, "IP range of the secondary network, must not overlap other networks")
 	flags.BoolVar(&opts.installOVSCNI, flagInstallOVSCNI, true, "install ovs-cni, disable if the cluster already has it")
-	flags.BoolVar(&opts.installMultus, flagInstallMultus, true, "install Multus, disable if the cluster already has it")
-	flags.BoolVar(&opts.installWhereabouts, flagInstallWhereabouts, true, "install whereabouts, disable if the cluster already has it")
+	flags.BoolVar(&opts.installMultus, flagInstallMultus, true, "install Multus in secondary mode, disable if the cluster already has it")
+	flags.BoolVar(&opts.installWhereabouts, flagInstallWhereabouts, true, "install whereabouts in secondary mode, disable if the cluster already has it")
 
 	for _, name := range []string{flagOVSImage, flagAgentImage} {
 		if err := cmd.MarkFlagRequired(name); err != nil {
@@ -184,6 +187,10 @@ func run(ctx context.Context, opts options) error {
 	}
 	if err := addonReconciler.SetupWithManager(mgr); err != nil {
 		return fmt.Errorf("set up addon reconciler: %w", err)
+	}
+
+	if opts.network.Mode == config.ModePrimary {
+		return mgr.Start(ctx)
 	}
 
 	nadReconciler := &controller.NADReconciler{
