@@ -36,3 +36,8 @@ kind-down:
 .PHONY: e2e
 e2e:
 	KIND_CLUSTER=$(KIND_CLUSTER) test/e2e/mesh.sh
+	KIND_CLUSTER=$(KIND_CLUSTER) OVS_IMG=$(OVS_IMG) test/e2e/secondary.sh
+
+.PHONY: update-addons
+update-addons:
+	hack/update-addons.sh

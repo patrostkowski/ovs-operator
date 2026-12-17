@@ -16,6 +16,9 @@ rules:
   - apiGroups: [apps]
     resources: [daemonsets]
     verbs: [get, list, watch, create, patch]
+  - apiGroups: [""]
+    resources: [serviceaccounts, configmaps]
+    verbs: [get, create, patch]
   - apiGroups: [coordination.k8s.io]
     resources: [leases]
     verbs: [get, create, update]
@@ -55,3 +58,47 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: ovs-agent
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: ovs-operator-controller-manager
+rules:
+  - apiGroups: [""]
+    resources: [namespaces]
+    verbs: [get, list, watch]
+  - apiGroups: ["", events.k8s.io]
+    resources: [events]
+    verbs: [create, patch]
+  - apiGroups: [k8s.cni.cncf.io]
+    resources: [network-attachment-definitions]
+    verbs: [get, list, watch, create, update, delete]
+  # Installing add-ons: escalate and bind are limited to the roles the add-ons ship.
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [clusterroles]
+    resourceNames: [ovs-cni-marker-cr, multus, whereabouts-cni]
+    verbs: [get, create, patch, escalate, bind]
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [clusterrolebindings]
+    resourceNames: [ovs-cni-marker-crb, multus, whereabouts]
+    verbs: [get, create, patch]
+  - apiGroups: [apiextensions.k8s.io]
+    resources: [customresourcedefinitions]
+    resourceNames:
+      - network-attachment-definitions.k8s.cni.cncf.io
+      - ippools.whereabouts.cni.cncf.io
+      - nodeslicepools.whereabouts.cni.cncf.io
+      - overlappingrangeipreservations.whereabouts.cni.cncf.io
+    verbs: [get, create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: ovs-operator-controller-manager
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: ovs-operator-controller-manager
+subjects:
+  - kind: ServiceAccount
+    name: ovs-operator-controller-manager

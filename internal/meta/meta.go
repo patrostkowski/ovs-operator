@@ -10,6 +10,9 @@ const (
 	// LabelEnabledValue is the only value of LabelEnabled that opts in.
 	LabelEnabledValue = "true"
 
+	// LabelManagedBy marks every object the operator owns.
+	LabelManagedBy = "app.kubernetes.io/managed-by"
+
 	// OperatorName is the field manager and managed-by value.
 	OperatorName = "ovs-operator"
 

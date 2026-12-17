@@ -21,7 +21,7 @@ type DaemonSetParams struct {
 
 func ovsDaemonSet(p DaemonSetParams) *appsv1ac.DaemonSetApplyConfiguration {
 	selector := map[string]string{labelName: ovsName}
-	labels := map[string]string{labelName: ovsName, labelManagedBy: meta.OperatorName}
+	labels := map[string]string{labelName: ovsName, meta.LabelManagedBy: meta.OperatorName}
 
 	podSpec := corev1ac.PodSpec().
 		WithServiceAccountName(agentServiceAccount).

@@ -9,8 +9,7 @@ const (
 	checkHostOVSCommand  = "/usr/local/bin/check-host-ovs"
 	priorityNodeCritical = "system-node-critical"
 
-	labelName      = "app.kubernetes.io/name"
-	labelManagedBy = "app.kubernetes.io/managed-by"
+	labelName = "app.kubernetes.io/name"
 
 	volumeRun     = "run-openvswitch"
 	volumeModules = "lib-modules"
