@@ -1,0 +1,80 @@
+# How pods connect to the OVS bridge:
+#   secondary  next to an existing CNI, pods join through Multus
+#   primary    as the only CNI of the cluster
+mode: secondary
+
+# Settings for primary mode.
+primary:
+  # IPv4 pod network of the cluster, required in primary mode.
+  # Must match the cluster, for example podSubnet in kubeadm.
+  clusterCIDR: ""
+
+# Settings for secondary mode.
+secondary:
+  # IP range shared by all pods on the secondary network.
+  # Must not overlap the pod, Service or node networks.
+  range: 192.168.100.0/24
+
+# The bridge on every node, and the tunnels between nodes.
+network:
+  bridge: br-ovs
+  # The tunnel adds 50 bytes, so use the node MTU minus 50.
+  mtu: 1450
+  tunnel:
+    # geneve or vxlan
+    type: geneve
+    # UDP port that must be open between nodes. 0 means 6081 for geneve and 4789 for vxlan.
+    port: 0
+    # Tunnel key (VNI)
+    key: 100
+
+# Components the operator installs. Set install to false if the cluster already has one.
+addons:
+  ovsCNI:
+    install: true
+  # Secondary mode only.
+  multus:
+    install: true
+  # Secondary mode only.
+  whereabouts:
+    install: true
+
+images:
+  # Runs the controller manager, and the agent on every node.
+  operator:
+    repository: ghcr.io/patrostkowski/ovs-operator
+    # Defaults to the appVersion of the chart.
+    tag: ""
+  # Runs Open vSwitch on every node.
+  ovs:
+    repository: ghcr.io/patrostkowski/ovs-operator-ovs
+    # Defaults to the appVersion of the chart.
+    tag: ""
+
+# Secrets for private registries, used by the controller manager and the ovs pods.
+imagePullSecrets: []
+#  - name: my-registry
+
+controllerManager:
+  imagePullPolicy: IfNotPresent
+  # Health port on the loopback address of the node. Change it if the port is taken.
+  healthPort: 9440
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+  priorityClassName: system-cluster-critical
+  nodeSelector:
+    kubernetes.io/os: linux
+  # In primary mode it has to start on nodes that are not ready yet.
+  tolerations:
+    - operator: Exists
+      effect: NoSchedule
+  affinity: {}
+  podAnnotations: {}
+  podLabels: {}
+  # Additional flags, for example ["--leader-elect=false"].
+  extraArgs: []
+
+nameOverride: ""
+fullnameOverride: ""

@@ -48,3 +48,18 @@ update-addons:
 .PHONY: e2e-hardening
 e2e-hardening:
 	KIND_CLUSTER=ovs-operator-primary OVS_IMG=$(OVS_IMG) test/e2e/hardening.sh
+
+CHART ?= charts/ovs-operator
+HELM ?= helm --kube-context kind-$(KIND_CLUSTER) -n ovs-operator-system
+
+.PHONY: helm-lint helm-deploy helm-undeploy
+helm-lint:
+	helm lint --strict $(CHART)
+	helm lint --strict $(CHART) --set mode=primary,primary.clusterCIDR=10.244.0.0/16
+
+helm-deploy:
+	$(HELM) upgrade --install ovs-operator $(CHART) --create-namespace -f hack/values-$(MODE).yaml --wait
+
+helm-undeploy:
+	KUBECTL="$(KUBECTL)" hack/uninstall.sh
+	$(HELM) uninstall ovs-operator

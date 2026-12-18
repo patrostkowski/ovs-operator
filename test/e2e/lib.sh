@@ -49,3 +49,14 @@ stop_forwarding() {
   echo "test failed, stopping all forwarding on $bridge" >&2
   for node in "${nodes[@]}"; do on "$node" ovs-ofctl del-flows "$bridge" || true; done
 }
+
+# Unlabeling removes the bridge, so pods must leave the node first.
+drain_and_unlabel() {
+  kc drain "$1" --ignore-daemonsets --delete-emptydir-data --force --timeout=90s >/dev/null 2>&1 || fail "cannot drain $1"
+  kc label node "$1" "$label-" >/dev/null
+}
+
+relabel_and_uncordon() {
+  kc label node "$1" "$label=true" >/dev/null
+  kc uncordon "$1" >/dev/null
+}

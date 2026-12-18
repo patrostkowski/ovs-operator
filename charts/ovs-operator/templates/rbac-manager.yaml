@@ -1,0 +1,98 @@
+{{- $objects := include "ovs-operator.addonObjects" . | fromYaml }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "ovs-operator.managerName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ovs-operator.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [apps]
+    resources: [daemonsets]
+    verbs: [get, list, watch, create, patch]
+  - apiGroups: [""]
+    resources: [serviceaccounts, configmaps]
+    verbs: [get, create, patch]
+  - apiGroups: [coordination.k8s.io]
+    resources: [leases]
+    verbs: [get, create, update]
+  - apiGroups: ["", events.k8s.io]
+    resources: [events]
+    verbs: [create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "ovs-operator.managerName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ovs-operator.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "ovs-operator.managerName" . }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "ovs-operator.managerName" . }}
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "ovs-operator.managerName" . }}
+  labels:
+    {{- include "ovs-operator.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: [namespaces, nodes]
+    verbs: [get, list, watch]
+  {{- if .Values.addons.ovsCNI.install }}
+  - apiGroups: [""]
+    resources: [nodes/status]
+    verbs: [patch]
+  {{- end }}
+  {{- if eq .Values.mode "secondary" }}
+  - apiGroups: ["", events.k8s.io]
+    resources: [events]
+    verbs: [create, patch]
+  - apiGroups: [k8s.cni.cncf.io]
+    resources: [network-attachment-definitions]
+    verbs: [get, list, watch, create, update, delete]
+  {{- end }}
+  {{- /* Never render these rules with an empty resourceNames, because that allows every object. */}}
+  {{- with $objects.roles }}
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [clusterroles]
+    resourceNames:
+      {{- toYaml . | nindent 6 }}
+    verbs: [get, create, patch, escalate, bind]
+  {{- end }}
+  {{- with $objects.bindings }}
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [clusterrolebindings]
+    resourceNames:
+      {{- toYaml . | nindent 6 }}
+    verbs: [get, create, patch]
+  {{- end }}
+  {{- with $objects.crds }}
+  - apiGroups: [apiextensions.k8s.io]
+    resources: [customresourcedefinitions]
+    resourceNames:
+      {{- toYaml . | nindent 6 }}
+    verbs: [get, create, patch]
+  {{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "ovs-operator.managerName" . }}
+  labels:
+    {{- include "ovs-operator.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "ovs-operator.managerName" . }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "ovs-operator.managerName" . }}
+    namespace: {{ .Release.Namespace }}

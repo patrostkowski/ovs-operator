@@ -1,0 +1,11 @@
+# Values for the local kind cluster.
+mode: primary
+primary:
+  clusterCIDR: 10.244.0.0/16
+images:
+  operator:
+    repository: ovs-operator
+    tag: dev
+  ovs:
+    repository: ovs-operator-ovs
+    tag: dev

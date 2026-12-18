@@ -1,12 +1,12 @@
 #!/bin/bash
 # Removes ovs-operator and what it left on the nodes. In primary mode the cluster has no pod network afterwards.
+# Usage: uninstall.sh [kustomize directory]. Without a directory, run "helm uninstall" afterwards.
 set -euo pipefail
 
-manifests="${1:?usage: uninstall.sh <kustomize directory>}"
+manifests="${1:-}"
 read -ra kubectl <<<"${KUBECTL:-kubectl}"
-namespace=ovs-operator-system
+namespace="${NAMESPACE:-ovs-operator-system}"
 label=ovs-operator.dev/enabled
-operator=deploy/ovs-operator-controller-manager
 multus=kube-multus-ds
 
 kc() { "${kubectl[@]}" -n "$namespace" "$@"; }
@@ -28,7 +28,7 @@ wait_gone app=ovs-cni
 sleep 5
 
 echo "stopping the operator"
-kc scale "$operator" --replicas=0
+kc scale deploy -l app.kubernetes.io/name=ovs-operator --replicas=0
 wait_gone app.kubernetes.io/name=ovs-operator
 
 if kc get ds "$multus" >/dev/null 2>&1; then
@@ -41,5 +41,9 @@ if kc get ds "$multus" >/dev/null 2>&1; then
 fi
 
 kc delete clusterrole,clusterrolebinding -l app.kubernetes.io/managed-by=ovs-operator
-"${kubectl[@]}" delete -k "$manifests" --ignore-not-found
+if [ -n "$manifests" ]; then
+  "${kubectl[@]}" delete -k "$manifests" --ignore-not-found
+else
+  echo "the nodes are clean, now run: helm -n $namespace uninstall <release>"
+fi
 echo "done, the Multus and whereabouts CRDs were kept because deleting them deletes everyone's objects"

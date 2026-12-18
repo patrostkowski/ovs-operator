@@ -1,0 +1,26 @@
+ovs-operator runs in {{ .Values.mode }} mode. OVS starts only on nodes you label:
+
+{{- if eq .Values.mode "primary" }}
+
+  kubectl label node --all ovs-operator.dev/enabled=true
+
+A node without the label has no CNI and stays NotReady.
+{{- else }}
+
+  kubectl label node <node> ovs-operator.dev/enabled=true
+
+To let pods of a namespace join the network, label the namespace:
+
+  kubectl label namespace <namespace> ovs-operator.dev/enabled=true
+
+and add this annotation to the pods:
+
+  k8s.v1.cni.cncf.io/networks: ovs-net
+{{- end }}
+
+Check the result:
+
+  kubectl -n {{ .Release.Namespace }} get pods -o wide
+
+Before "helm uninstall", run hack/uninstall.sh from the repository.
+Otherwise the bridge{{ if eq .Values.mode "secondary" }} and the Multus config stay{{ else }} stays{{ end }} on the nodes.

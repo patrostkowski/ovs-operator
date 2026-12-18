@@ -1,0 +1,9 @@
+# Values for the local kind cluster.
+mode: secondary
+images:
+  operator:
+    repository: ovs-operator
+    tag: dev
+  ovs:
+    repository: ovs-operator-ovs
+    tag: dev

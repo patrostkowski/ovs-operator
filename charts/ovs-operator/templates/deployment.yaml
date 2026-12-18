@@ -1,0 +1,99 @@
+{{- $manager := .Values.controllerManager }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "ovs-operator.managerName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ovs-operator.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # The health port is on the host network, so two pods cannot share a node.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "ovs-operator.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- with $manager.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- include "ovs-operator.selectorLabels" . | nindent 8 }}
+      {{- with $manager.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "ovs-operator.managerName" . }}
+      hostNetwork: true
+      {{- with $manager.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      {{- with $manager.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $manager.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $manager.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: manager
+          image: {{ include "ovs-operator.operatorImage" . | quote }}
+          imagePullPolicy: {{ $manager.imagePullPolicy }}
+          args:
+            - controller
+            - --agent-image={{ include "ovs-operator.operatorImage" . }}
+            - --ovs-image={{ include "ovs-operator.ovsImage" . }}
+            - --health-probe-bind-address=127.0.0.1:{{ $manager.healthPort }}
+            - --mode={{ .Values.mode }}
+            {{- if eq .Values.mode "primary" }}
+            - --cluster-cidr={{ .Values.primary.clusterCIDR }}
+            {{- else }}
+            - --secondary-range={{ .Values.secondary.range }}
+            {{- end }}
+            - --bridge={{ .Values.network.bridge }}
+            - --mtu={{ int .Values.network.mtu }}
+            - --tunnel-type={{ .Values.network.tunnel.type }}
+            - --tunnel-port={{ int .Values.network.tunnel.port }}
+            - --tunnel-key={{ int .Values.network.tunnel.key }}
+            - --install-ovs-cni={{ .Values.addons.ovsCNI.install }}
+            - --install-multus={{ .Values.addons.multus.install }}
+            - --install-whereabouts={{ .Values.addons.whereabouts.install }}
+            {{- with $manager.extraArgs }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          env:
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          livenessProbe:
+            httpGet:
+              host: 127.0.0.1
+              port: {{ $manager.healthPort }}
+              path: /healthz
+          readinessProbe:
+            httpGet:
+              host: 127.0.0.1
+              port: {{ $manager.healthPort }}
+              path: /readyz
+          {{- with $manager.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}

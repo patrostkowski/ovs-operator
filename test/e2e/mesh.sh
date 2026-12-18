@@ -98,12 +98,12 @@ check_no_relay "${nodes[0]}"
 pass "a changed tunnel is repaired"
 
 on "$last" ovs-vsctl --if-exists del-port "$bridge" "$test_port"
-kc label node "$last" "$label-" >/dev/null
+drain_and_unlabel "$last"
 for node in "${nodes[@]:0:${#nodes[@]}-1}"; do wait_tunnels "$node" $((${#nodes[@]} - 2)); done
 grep -qx "$test_port" <<<"$(on "${nodes[0]}" ovs-vsctl list-ports "$bridge")" || fail "cleanup removed a port it does not own"
 pass "peers drop the tunnel of an unlabeled node and keep other ports"
 
-kc label node "$last" "$label=true" >/dev/null
+relabel_and_uncordon "$last"
 for node in "${nodes[@]:0:${#nodes[@]}-1}"; do wait_tunnels "$node" $((${#nodes[@]} - 1)); done
 kc rollout status ds/ovs --timeout=120s >/dev/null
 wait_tunnels "$last" $((${#nodes[@]} - 1))

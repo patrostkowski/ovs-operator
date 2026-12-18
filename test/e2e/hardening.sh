@@ -77,8 +77,7 @@ repaired="$(on "$stable" bash -c "ovs-vsctl set port $tunnel protected=false
 [ -n "$repaired" ] || fail "protected was not restored within 5 seconds"
 pass "a tunnel that lost its protection is repaired within $repaired ms"
 
-tc delete pod b >/dev/null
-kc label node "$victim" "$label-" >/dev/null
+drain_and_unlabel "$victim"
 no_bridge() { ! docker exec "$victim" test -e "/sys/class/net/$bridge"; }
 no_cni_config() { ! docker exec "$victim" test -e /etc/cni/net.d/10-ovs.conflist; }
 node_not_ready() { [ "$(kc get node "$victim" -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}')" = False ]; }
@@ -89,7 +88,7 @@ eventually "the node to report NotReady" 60 node_not_ready
 eventually "the bridge resource to be removed" 90 no_bridge_resource
 pass "unlabeling a node removes its bridge, CNI config and node resource"
 
-kc label node "$victim" "$label=true" >/dev/null
+relabel_and_uncordon "$victim"
 kc wait --for=condition=Ready "node/$victim" --timeout=120s >/dev/null
 eventually "ovs on the relabeled node" 60 check_no_relay "$victim"
 run_pod b "$victim"
