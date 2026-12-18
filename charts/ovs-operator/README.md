@@ -62,3 +62,7 @@ helm -n ovs-operator-system uninstall ovs-operator
 Unlabeling a single node also removes its bridge, so drain the node first. Pods that were already running there, or that survived an uninstall in primary mode, have to be restarted to get a network again.
 
 Set `NAMESPACE` for the script if you installed into another namespace.
+
+## License
+
+Apache 2.0, see [LICENSE](../../LICENSE).

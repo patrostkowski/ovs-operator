@@ -21,3 +21,7 @@ See the [chart README](charts/ovs-operator/README.md) for all options.
 hack/uninstall.sh
 helm uninstall ovs-operator -n ovs-operator-system
 ```
+
+## License
+
+Apache 2.0, see [LICENSE](LICENSE).

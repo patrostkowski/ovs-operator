@@ -9,3 +9,5 @@ home: https://github.com/patrostkowski/ovs-operator
 sources:
   - https://github.com/patrostkowski/ovs-operator
 keywords: [cni, networking, openvswitch, ovs, multus]
+annotations:
+  artifacthub.io/license: Apache-2.0
